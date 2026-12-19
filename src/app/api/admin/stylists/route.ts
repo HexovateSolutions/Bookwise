@@ -1,8 +1,28 @@
 import { hash } from "bcryptjs";
-import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { jsonError, jsonOk, safeMessage } from "@/lib/http";
-const input=z.object({name:z.string().trim().min(2).max(80),email:z.string().trim().email().max(254),phone:z.string().trim().max(30).optional(),bio:z.string().trim().max(600).optional(),password:z.string().min(12).max(128),serviceIds:z.array(z.string()).max(30).default([])});
+import { createAdminStylistPostHandler } from "@/lib/admin-stylist-handler";
 export async function GET(){if((await auth())?.user?.role!=="ADMIN")return jsonError("Admin access is required.",403,"FORBIDDEN");try{return jsonOk({stylists:await prisma.user.findMany({where:{role:"STYLIST"},select:{id:true,name:true,email:true,phone:true,image:true,bio:true,services:{include:{service:{select:{id:true,name:true}}}},workingHours:true},orderBy:{name:"asc"}})});}catch(e){return jsonError(safeMessage(e),500,"STYLIST_LIST_ERROR");}}
-export async function POST(request:Request){const session=await auth();if(session?.user?.role!=="ADMIN")return jsonError("Admin access is required.",403,"FORBIDDEN");const body=input.safeParse(await request.json().catch(()=>null));if(!body.success)return jsonError("Enter valid stylist details and a temporary password of at least 12 characters.",422,"VALIDATION_ERROR");try{const {serviceIds,...data}=body.data;const stylist=await prisma.$transaction(async(tx)=>{const user=await tx.user.create({data:{...data,email:data.email.toLowerCase(),passwordHash:await hash(data.password,12),role:"STYLIST",services:{create:serviceIds.map((serviceId)=>({service:{connect:{id:serviceId}}}))}},select:{id:true,name:true,email:true,phone:true,bio:true}});await tx.auditLog.create({data:{actorId:session.user.id,action:"STYLIST_CREATED",entity:"User",entityId:user.id}});return user;});return jsonOk({stylist},201);}catch(e){if(typeof e==="object"&&e&&"code"in e&&e.code==="P2002")return jsonError("An account with this email already exists.",409,"EMAIL_EXISTS");return jsonError(safeMessage(e),500,"STYLIST_CREATE_ERROR");}}
+export const POST = createAdminStylistPostHandler({
+  authenticate: auth,
+  emailExists: async (email) => Boolean(await prisma.user.findUnique({ where: { email }, select: { id: true } })),
+  hashPassword: (password) => hash(password, 12),
+  createStylist: async ({ name, email, phone, bio, passwordHash, serviceIds }, actorId) => prisma.$transaction(async (tx) => {
+    const user = await tx.user.create({
+      data: {
+        name,
+        email,
+        phone,
+        bio,
+        passwordHash,
+        role: "STYLIST",
+        services: { create: serviceIds.map((serviceId) => ({ service: { connect: { id: serviceId } } })) },
+      },
+      select: { id: true, name: true, email: true, phone: true, bio: true },
+    });
+    await tx.auditLog.create({ data: { actorId, action: "STYLIST_CREATED", entity: "User", entityId: user.id } });
+    return user;
+  }),
+  safeErrorMessage: safeMessage,
+});
