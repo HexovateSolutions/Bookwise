@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { canManageBooking, canTransitionBooking, fromZonedDateTime, getAvailableSlots, localDateKey } from "@/lib/scheduling";
+import { canManageBooking, canRescheduleBooking, canTransitionBooking, fromZonedDateTime, getAvailableSlots, isWithinCancellationWindow, localDateKey } from "@/lib/scheduling";
 import { jsonError, jsonOk, safeMessage } from "@/lib/http";
 import { checkRateLimit, rateKey, requestAddress } from "@/lib/rate-limit";
 
@@ -35,7 +35,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const updated = await prisma.$transaction(async (tx) => {
       let changed;
       if (action === "cancel") {
-        if (session.user.role === "CUSTOMER" && appointment.startsAt.getTime() - Date.now() < ((await tx.salonSettings.findUnique({ where: { id: 1 } }))?.cancellationHours ?? 24) * 3_600_000) throw new Error("CANCELLATION_WINDOW");
+        if (session.user.role === "CUSTOMER") {
+          const cancellationHours = (await tx.salonSettings.findUnique({ where: { id: 1 } }))?.cancellationHours ?? 24;
+          if (isWithinCancellationWindow(appointment.startsAt, new Date(), cancellationHours)) throw new Error("CANCELLATION_WINDOW");
+        }
         if (!canTransitionBooking(appointment.status, "CANCELLED", session.user.role)) throw new Error("INVALID_TRANSITION");
         changed = await tx.appointment.update({ where: { id }, data: { status: "CANCELLED", cancellationReason: reason ?? (session.user.role === "CUSTOMER" ? "Cancelled by customer" : "Cancelled by staff") } });
       } else if (action === "status" && status) {
@@ -44,7 +47,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       } else if (action === "payment" && paymentStatus && session.user.role === "ADMIN") {
         changed = await tx.appointment.update({ where: { id }, data: { paymentStatus } });
       } else if (action === "reschedule" && startISO && session.user.role !== "STYLIST") {
-        if (!["PENDING", "CONFIRMED"].includes(appointment.status) || appointment.startsAt.getTime() <= Date.now()) throw new Error("INVALID_TRANSITION");
+        if (!canRescheduleBooking(appointment.status, appointment.startsAt, session.user.role, new Date())) throw new Error("INVALID_TRANSITION");
         const settings = await tx.salonSettings.findUnique({ where: { id: 1 } });
         const start = new Date(startISO);
         const timezone = settings?.timezone ?? "America/Los_Angeles";

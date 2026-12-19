@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canManageBooking, canTransitionBooking, fromZonedDateTime, getAvailableSlots, overlaps } from "../src/lib/scheduling.ts";
+import { canManageBooking, canRescheduleBooking, canTransitionBooking, fromZonedDateTime, getAvailableSlots, isWithinCancellationWindow, overlaps } from "../src/lib/scheduling.ts";
 
 const weekday = 1; // 2026-06-08 is Monday
 const monday = "2026-06-08";
@@ -65,8 +65,27 @@ test("enforces role ownership and booking lifecycle transitions", () => {
   assert.equal(canManageBooking({ id: "customer-b", role: "CUSTOMER" }, booking), false);
   assert.equal(canManageBooking({ id: "stylist-a", role: "STYLIST" }, booking), true);
   assert.equal(canManageBooking({ id: "stylist-b", role: "STYLIST" }, booking), false);
+  assert.equal(canManageBooking({ id: "admin-a", role: "ADMIN" }, booking), true);
   assert.equal(canTransitionBooking("PENDING", "CONFIRMED", "ADMIN"), true);
   assert.equal(canTransitionBooking("COMPLETED", "CONFIRMED", "ADMIN"), false);
   assert.equal(canTransitionBooking("CONFIRMED", "COMPLETED", "STYLIST"), true);
   assert.equal(canTransitionBooking("CONFIRMED", "CANCELLED", "STYLIST"), false);
+  assert.equal(canTransitionBooking("PENDING", "CANCELLED", "CUSTOMER"), true);
+  assert.equal(canTransitionBooking("CONFIRMED", "CANCELLED", "CUSTOMER"), true);
+  assert.equal(canTransitionBooking("CANCELLED", "CANCELLED", "CUSTOMER"), false);
+  assert.equal(canTransitionBooking("PENDING", "CONFIRMED", "CUSTOMER"), false);
+});
+
+test("enforces the cancellation cutoff and reschedule eligibility", () => {
+  const now = new Date("2026-06-07T18:00:00.000Z");
+  const cutoff = new Date(now.getTime() + 24 * 3_600_000);
+  assert.equal(isWithinCancellationWindow(cutoff, now, 24), false);
+  assert.equal(isWithinCancellationWindow(new Date(cutoff.getTime() - 1), now, 24), true);
+  assert.equal(isWithinCancellationWindow(new Date(now.getTime() - 1), now, 24), true);
+  assert.equal(canRescheduleBooking("PENDING", cutoff, "CUSTOMER", now), true);
+  assert.equal(canRescheduleBooking("CONFIRMED", cutoff, "ADMIN", now), true);
+  assert.equal(canRescheduleBooking("CONFIRMED", cutoff, "STYLIST", now), false);
+  assert.equal(canRescheduleBooking("CANCELLED", cutoff, "CUSTOMER", now), false);
+  assert.equal(canRescheduleBooking("COMPLETED", cutoff, "ADMIN", now), false);
+  assert.equal(canRescheduleBooking("CONFIRMED", now, "CUSTOMER", now), false);
 });

@@ -128,7 +128,16 @@ export function canTransitionBooking(from: string, to: string, actorRole: string
   };
   if (!transitions[from]?.includes(to)) return false;
   if (actorRole === "ADMIN") return true;
+  if (actorRole === "CUSTOMER") return to === "CANCELLED";
   return actorRole === "STYLIST" && ["CONFIRMED", "COMPLETED", "NO_SHOW"].includes(to);
+}
+
+export function isWithinCancellationWindow(startsAt: Date, now: Date, cancellationHours: number): boolean {
+  return startsAt.getTime() - now.getTime() < cancellationHours * 3_600_000;
+}
+
+export function canRescheduleBooking(status: string, startsAt: Date, actorRole: string, now: Date): boolean {
+  return actorRole !== "STYLIST" && ["PENDING", "CONFIRMED"].includes(status) && startsAt.getTime() > now.getTime();
 }
 
 export function canManageBooking(actor: { id: string; role: string }, booking: { customerId: string; stylistId: string | null }): boolean {
