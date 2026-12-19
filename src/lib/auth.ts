@@ -3,9 +3,11 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, rateKey, requestAddress } from "@/lib/rate-limit";
+import { authPolicy } from "@/lib/auth-inputs";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt", maxAge: 60 * 60 * 8 },
+  useSecureCookies: process.env.NODE_ENV === "production",
+  session: { strategy: "jwt", maxAge: authPolicy.sessionMaxAgeSeconds },
   pages: { signIn: "/login", error: "/login" },
   providers: [Credentials({
     name: "Email and password",
@@ -15,7 +17,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const password = String(credentials?.password ?? "");
       if (!email || !password || password.length > 128) return null;
       const key = rateKey(`${requestAddress(request)}:${email}`);
-      if (!(await checkRateLimit(`login:${key}`, 10, 15 * 60))) return null;
+      if (!(await checkRateLimit(`login:${key}`, authPolicy.loginAttempts, authPolicy.loginWindowSeconds))) return null;
       const user = await prisma.user.findUnique({ where: { email } });
       if (!user || !(await compare(password, user.passwordHash))) return null;
       return { id: user.id, name: user.name, email: user.email, role: user.role };

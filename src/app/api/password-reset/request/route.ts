@@ -1,24 +1,23 @@
 import { randomBytes, createHash } from "node:crypto";
 import nodemailer from "nodemailer";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, rateKey, requestAddress } from "@/lib/rate-limit";
 import { jsonError, jsonOk, safeMessage } from "@/lib/http";
+import { authPolicy, passwordResetRequestInput } from "@/lib/auth-inputs";
 
-const input=z.object({email:z.string().trim().email().max(254)});
 const generic={message:"If an account matches that email, we’ll send a password reset link."};
 export async function POST(request:Request){
-  const body=input.safeParse(await request.json().catch(()=>null));
+  const body=passwordResetRequestInput.safeParse(await request.json().catch(()=>null));
   if(!body.success)return jsonError("Enter a valid email address.",422,"VALIDATION_ERROR");
-  const email=body.data.email.toLowerCase();
+  const email=body.data.email;
   try{
     const ip=rateKey(requestAddress(request)),emailHash=rateKey(email);
-    const allowed=await Promise.all([checkRateLimit(`reset-ip:${ip}`,15,60*60),checkRateLimit(`reset-email:${emailHash}`,4,60*60)]);
+    const allowed=await Promise.all([checkRateLimit(`reset-ip:${ip}`,authPolicy.resetIpAttempts,authPolicy.resetWindowSeconds),checkRateLimit(`reset-email:${emailHash}`,authPolicy.resetEmailAttempts,authPolicy.resetWindowSeconds)]);
     if(!allowed.every(Boolean))return jsonError("Too many attempts. Please wait before trying again.",429,"RATE_LIMITED");
     if(!process.env.EMAIL_SERVER||!process.env.EMAIL_FROM)return jsonError("Password reset email is not configured yet. Please contact the salon.",503,"EMAIL_NOT_CONFIGURED");
     const user=await prisma.user.findUnique({where:{email},select:{id:true,name:true,email:true}});
     if(user){
-      const token=randomBytes(32).toString("base64url"),tokenHash=createHash("sha256").update(token).digest("hex"),expiresAt=new Date(Date.now()+30*60_000);
+      const token=randomBytes(32).toString("base64url"),tokenHash=createHash("sha256").update(token).digest("hex"),expiresAt=new Date(Date.now()+authPolicy.resetTokenLifetimeMs);
       await prisma.passwordReset.deleteMany({where:{email,expiresAt:{lt:new Date()}}});
       await prisma.passwordReset.deleteMany({where:{email}});
       await prisma.passwordReset.create({data:{email,tokenHash,expiresAt}});
