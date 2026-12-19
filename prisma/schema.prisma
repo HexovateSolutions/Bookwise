@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  STYLIST
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentStatus {
+  PAYMENT_DUE_AT_SALON
+  PAID_AT_SALON
+}
+
+enum ServiceCategory {
+  HAIR
+  SKIN
+  NAILS
+  MAKEUP
+}
+
+model User {
+  id              String        @id @default(cuid())
+  name            String
+  email           String        @unique
+  phone           String?
+  image           String?
+  bio             String?
+  passwordHash    String
+  role            Role          @default(CUSTOMER)
+  emailVerified   DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  services        StylistService[]
+  assignedBookings Appointment[] @relation("AssignedStylist")
+  customerBookings Appointment[] @relation("BookingCustomer")
+  timeOff         TimeOff[]
+  workingHours    WorkingHour[]
+  auditLogs       AuditLog[]
+}
+
+model Service {
+  id              String          @id @default(cuid())
+  name            String
+  slug            String          @unique
+  category        ServiceCategory
+  description     String
+  includes        String[]
+  preparation     String?
+  durationMinutes Int
+  price           Decimal         @db.Decimal(10, 2)
+  priceEstimate   Boolean         @default(false)
+  photoUrl        String?
+  active          Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  stylists        StylistService[]
+  bookings        Appointment[]
+}
+
+model StylistService {
+  stylistId String
+  serviceId String
+  stylist   User    @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([stylistId, serviceId])
+  @@index([serviceId])
+}
+
+model WorkingHour {
+  id        String  @id @default(cuid())
+  stylistId String
+  weekday   Int
+  startMin  Int
+  endMin    Int
+  breakStartMin Int?
+  breakEndMin   Int?
+  active    Boolean @default(true)
+  stylist   User    @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+
+  @@unique([stylistId, weekday])
+  @@index([weekday, active])
+}
+
+model TimeOff {
+  id        String   @id @default(cuid())
+  stylistId String?
+  startsAt  DateTime
+  endsAt    DateTime
+  reason    String
+  stylist   User?    @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+
+  @@index([stylistId, startsAt, endsAt])
+}
+
+model SalonSettings {
+  id                   Int      @id @default(1)
+  name                 String   @default("BookWise Salon")
+  timezone             String   @default("America/Los_Angeles")
+  currency             String   @default("USD")
+  address              String   @default("")
+  phone                String   @default("")
+  email                String   @default("")
+  openingHours         Json     @default("{}")
+  bookingLeadMinutes   Int      @default(60)
+  bookingWindowDays    Int      @default(60)
+  cancellationHours    Int      @default(24)
+  slotIntervalMinutes  Int      @default(15)
+  bufferMinutes        Int      @default(0)
+  manualApproval       Boolean  @default(false)
+  cancellationPolicy   String   @default("Please cancel at least 24 hours before your appointment.")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Appointment {
+  id              String        @id @default(cuid())
+  reference        String        @unique
+  customerId      String
+  stylistId       String?
+  serviceId       String
+  startsAt        DateTime
+  endsAt          DateTime
+  status          BookingStatus @default(CONFIRMED)
+  quotedPrice     Decimal       @db.Decimal(10, 2)
+  paymentStatus   PaymentStatus @default(PAYMENT_DUE_AT_SALON)
+  customerNote    String?
+  cancellationReason String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  customer        User          @relation("BookingCustomer", fields: [customerId], references: [id])
+  stylist         User?         @relation("AssignedStylist", fields: [stylistId], references: [id])
+  service         Service       @relation(fields: [serviceId], references: [id])
+
+  @@index([customerId, startsAt])
+  @@index([stylistId, startsAt, endsAt])
+  @@index([status, startsAt])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  details   Json?
+  createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  email     String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([email, expiresAt])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+}
+
+model AccountDeletionRequest {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  status    String   @default("OPEN")
+  createdAt DateTime @default(now())
+  handledAt DateTime?
+
+  @@index([status, createdAt])
+}

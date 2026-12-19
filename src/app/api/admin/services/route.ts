@@ -1,0 +1,9 @@
+import { z } from "zod";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { jsonError, jsonOk, safeMessage } from "@/lib/http";
+
+const serviceInput=z.object({name:z.string().trim().min(2).max(100),slug:z.string().trim().min(2).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),category:z.enum(["HAIR","SKIN","NAILS","MAKEUP"]),description:z.string().trim().min(10).max(1200),includes:z.array(z.string().trim().min(1).max(100)).max(12).default([]),preparation:z.string().trim().max(600).optional(),durationMinutes:z.number().int().min(15).max(480),price:z.number().min(0).max(10000),priceEstimate:z.boolean().default(false),photoUrl:z.string().url().max(2000).optional().or(z.literal("")),active:z.boolean().default(true)});
+async function isAdmin(){return (await auth())?.user?.role==="ADMIN";}
+export async function GET(){if(!await isAdmin())return jsonError("Admin access is required.",403,"FORBIDDEN");try{return jsonOk({services:await prisma.service.findMany({orderBy:[{category:"asc"},{name:"asc"}]})});}catch(e){return jsonError(safeMessage(e),500,"ADMIN_READ_ERROR");}}
+export async function POST(request:Request){if(!await isAdmin())return jsonError("Admin access is required.",403,"FORBIDDEN");const parsed=serviceInput.safeParse(await request.json().catch(()=>null));if(!parsed.success)return jsonError("Check the service details and try again.",422,"VALIDATION_ERROR");try{const actor=await auth();const service=await prisma.$transaction(async(tx)=>{const created=await tx.service.create({data:{...parsed.data,photoUrl:parsed.data.photoUrl||null}});await tx.auditLog.create({data:{actorId:actor?.user?.id,action:"SERVICE_CREATED",entity:"Service",entityId:created.id}});return created;});return jsonOk({service},201);}catch(e){if(typeof e==="object"&&e&&"code"in e&&e.code==="P2002")return jsonError("That service URL is already in use.",409,"SLUG_EXISTS");return jsonError(safeMessage(e),500,"SERVICE_CREATE_ERROR");}}
