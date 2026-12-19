@@ -7,7 +7,7 @@ export const demoServices = [
 ];
 
 export const demoStylists = [
-  { id: "demo-stylist-1", name: "Maya Chen", image: null, bio: "Thoughtful cuts and effortless color.", services: [{ serviceId: "demo-cut" }, { serviceId: "demo-color" }] },
-  { id: "demo-stylist-2", name: "Amara James", image: null, bio: "Skin-first treatments and quiet rituals.", services: [{ serviceId: "demo-facial" }, { serviceId: "demo-makeup" }] },
-  { id: "demo-stylist-3", name: "Sofia Reyes", image: null, bio: "Modern nails with a soft touch.", services: [{ serviceId: "demo-manicure" }] },
+  { id: "demo-stylist-1", name: "Maya Chen", image: null, bio: "Thoughtful cuts and effortless color.", services: [{ serviceId: "demo-cut" }, { serviceId: "demo-color" }], workingHours: [2, 3, 4, 5, 6].map((weekday) => ({ weekday, startMin: 540, endMin: 1020, active: true })) },
+  { id: "demo-stylist-2", name: "Amara James", image: null, bio: "Skin-first treatments and quiet rituals.", services: [{ serviceId: "demo-facial" }, { serviceId: "demo-makeup" }], workingHours: [2, 3, 4, 5, 6].map((weekday) => ({ weekday, startMin: 540, endMin: 1020, active: true })) },
+  { id: "demo-stylist-3", name: "Sofia Reyes", image: null, bio: "Modern nails with a soft touch.", services: [{ serviceId: "demo-manicure" }], workingHours: [2, 3, 4, 5, 6].map((weekday) => ({ weekday, startMin: 540, endMin: 1020, active: true })) },
 ];
