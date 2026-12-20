@@ -42,9 +42,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         if (!canTransitionBooking(appointment.status, "CANCELLED", session.user.role)) throw new Error("INVALID_TRANSITION");
         changed = await tx.appointment.update({ where: { id }, data: { status: "CANCELLED", cancellationReason: reason ?? (session.user.role === "CUSTOMER" ? "Cancelled by customer" : "Cancelled by staff") } });
       } else if (action === "status" && status) {
+        // Customer cancellations must go through the policy check above.
+        if (session.user.role === "CUSTOMER") throw new Error("INVALID_TRANSITION");
         if (!canTransitionBooking(appointment.status, status, session.user.role)) throw new Error("INVALID_TRANSITION");
         changed = await tx.appointment.update({ where: { id }, data: { status } });
-      } else if (action === "payment" && paymentStatus && session.user.role === "ADMIN") {
+      } else if (action === "payment" && paymentStatus && (session.user.role === "ADMIN" || (session.user.role === "STYLIST" && paymentStatus === "PAID_AT_SALON" && ["CONFIRMED", "COMPLETED"].includes(appointment.status)))) {
         changed = await tx.appointment.update({ where: { id }, data: { paymentStatus } });
       } else if (action === "reschedule" && startISO && session.user.role !== "STYLIST") {
         if (!canRescheduleBooking(appointment.status, appointment.startsAt, session.user.role, new Date())) throw new Error("INVALID_TRANSITION");
@@ -64,7 +66,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         if (!slot) throw new Error("SLOT_UNAVAILABLE");
         changed = await tx.appointment.update({ where: { id }, data: { startsAt: slot.start, endsAt: slot.end, stylistId: slot.stylistId } });
       } else throw new Error("INVALID_ACTION");
-      await tx.auditLog.create({ data: { actorId: session.user.id, action: `BOOKING_${action.toUpperCase()}`, entity: "Appointment", entityId: id, details: { from: appointment.status, to: changed.status, reason } } });
+      await tx.auditLog.create({ data: { actorId: session.user.id, action: `BOOKING_${action.toUpperCase()}`, entity: "Appointment", entityId: id, details: { from: appointment.status, to: changed.status, reason, ...(action === "payment" ? { previousPaymentStatus: appointment.paymentStatus, paymentStatus: changed.paymentStatus } : {}) } } });
       return changed;
     }, { isolationLevel: "Serializable" });
     return jsonOk({ appointment: updated });

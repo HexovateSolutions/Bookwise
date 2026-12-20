@@ -129,7 +129,7 @@ export function canTransitionBooking(from: string, to: string, actorRole: string
   if (!transitions[from]?.includes(to)) return false;
   if (actorRole === "ADMIN") return true;
   if (actorRole === "CUSTOMER") return to === "CANCELLED";
-  return actorRole === "STYLIST" && ["CONFIRMED", "COMPLETED", "NO_SHOW"].includes(to);
+  return actorRole === "STYLIST" && from === "CONFIRMED" && to === "COMPLETED";
 }
 
 export function isWithinCancellationWindow(startsAt: Date, now: Date, cancellationHours: number): boolean {

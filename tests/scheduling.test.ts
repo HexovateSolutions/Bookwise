@@ -69,6 +69,8 @@ test("enforces role ownership and booking lifecycle transitions", () => {
   assert.equal(canTransitionBooking("PENDING", "CONFIRMED", "ADMIN"), true);
   assert.equal(canTransitionBooking("COMPLETED", "CONFIRMED", "ADMIN"), false);
   assert.equal(canTransitionBooking("CONFIRMED", "COMPLETED", "STYLIST"), true);
+  assert.equal(canTransitionBooking("PENDING", "CONFIRMED", "STYLIST"), false);
+  assert.equal(canTransitionBooking("CONFIRMED", "NO_SHOW", "STYLIST"), false);
   assert.equal(canTransitionBooking("CONFIRMED", "CANCELLED", "STYLIST"), false);
   assert.equal(canTransitionBooking("PENDING", "CANCELLED", "CUSTOMER"), true);
   assert.equal(canTransitionBooking("CONFIRMED", "CANCELLED", "CUSTOMER"), true);

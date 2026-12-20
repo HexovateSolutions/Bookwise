@@ -23,6 +23,8 @@ The SRS is the requirements source. The separate salon guide is used only for vi
 
 `tests/scheduling.test.ts` covers interval boundaries, fitting the full service, active/cancelled bookings, breaks and time off, daylight-saving conversion, eligibility/window rules, role ownership, and booking-state transitions. It does not replace the database concurrency check: PostgreSQL must be configured for that test.
 
+The stylist workspace opens on the salon's current date. Its date picker, appointment list, assigned services, profile and approved hours are available from the workspace navigation. Stylists can add their own time off, complete their own confirmed bookings and mark eligible bookings paid at the salon. Regular hours are managed by the admin. Stylist no-show changes are disabled in this version.
+
 ## Things to verify in the running app
 
 The public home and menu can be viewed with sample content. To exercise persistent account, schedule, and booking modules, set PostgreSQL up and use the local setup steps in the README. The initial admin account is created by the seed; add stylists, assign their services, and set their work hours from the admin screen before trying to book. A real reset message requires the salon’s SMTP values.
