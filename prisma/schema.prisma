@@ -41,6 +41,8 @@ model User {
   image           String?
   bio             String?
   passwordHash    String
+  active          Boolean       @default(true)
+  sessionRevokedAt DateTime?
   role            Role          @default(CUSTOMER)
   emailVerified   DateTime?
   createdAt       DateTime      @default(now())

@@ -30,7 +30,7 @@ export async function PATCH(request: Request) {
         const user = await tx.user.findUnique({ where: { id: item.userId } });
         if (!user) throw new Error("USER_NOT_FOUND");
         await tx.passwordReset.deleteMany({ where: { email: user.email } });
-        await tx.user.update({ where: { id: user.id }, data: { name: "Deleted customer", email: `deleted-${user.id}@bookwise.invalid`, phone: null, image: null, bio: null, passwordHash: randomBytes(48).toString("hex") } });
+        await tx.user.update({ where: { id: user.id }, data: { active: false, sessionRevokedAt: new Date(), name: "Deleted customer", email: `deleted-${user.id}@bookwise.invalid`, phone: null, image: null, bio: null, passwordHash: randomBytes(48).toString("hex") } });
       }
       await tx.accountDeletionRequest.update({ where: { id: item.id }, data: { status: parsed.data.action === "fulfill" ? "FULFILLED" : "REJECTED", handledAt: new Date() } });
       await tx.auditLog.create({ data: { actorId: session.user.id, action: `ACCOUNT_DELETION_${parsed.data.action.toUpperCase()}`, entity: "AccountDeletionRequest", entityId: item.id, details: { userId: item.userId } } });
