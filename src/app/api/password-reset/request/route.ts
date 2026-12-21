@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { checkRateLimit, rateKey, requestAddress } from "@/lib/rate-limit";
 import { jsonError, jsonOk, safeMessage } from "@/lib/http";
 import { authPolicy, passwordResetRequestInput } from "@/lib/auth-inputs";
+import { publicOrigin } from "@/lib/public-origin";
 
 const generic={message:"If an account matches that email, we’ll send a password reset link."};
 export async function POST(request:Request){
@@ -21,7 +22,8 @@ export async function POST(request:Request){
       await prisma.passwordReset.deleteMany({where:{email,expiresAt:{lt:new Date()}}});
       await prisma.passwordReset.deleteMany({where:{email}});
       await prisma.passwordReset.create({data:{email,tokenHash,expiresAt}});
-      const base=(process.env.AUTH_URL||"http://localhost:3000").replace(/\/$/,"");
+      const base=publicOrigin(process.env);
+      if(!base)return jsonError("Password reset is not configured yet. Please contact the salon.",503,"EMAIL_NOT_CONFIGURED");
       const link=`${base}/reset-password?token=${encodeURIComponent(token)}`;
       const transport=mailTransport.createTransport(process.env.EMAIL_SERVER);
       await transport.sendMail({from:process.env.EMAIL_FROM,to:user.email,subject:"Reset your BookWise password",text:`Hi ${user.name},\n\nUse this one-time link to choose a new password. It expires in 30 minutes.\n\n${link}\n\nIf you didn’t ask to reset your password, you can ignore this message.`,html:`<p>Hi ${user.name.replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]!))},</p><p>Use this one-time link to choose a new password. It expires in 30 minutes.</p><p><a href="${link}">Reset my password</a></p><p>If you didn’t ask to reset your password, you can ignore this message.</p>`});
