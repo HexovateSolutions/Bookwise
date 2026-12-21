@@ -1,0 +1,15 @@
+.hero-photo-frame{position:absolute;inset:18px 18px 0;overflow:hidden;border-radius:49% 49% 0 0;background:#d8c9d9}
+.hero-photo-frame img{object-fit:cover;object-position:center 39%}
+.public-photo-facial{object-position:center 75%}
+.hero-art .art-card{top:auto;bottom:12%;left:4%;border:1px solid rgba(115,86,119,.12)}
+.hero-art .art-caption{right:32px;bottom:14px;color:#fff;text-shadow:0 1px 5px #342638}
+.service-art .service-art-label,.service-art .service-number{z-index:6;background:rgba(250,247,243,.93);color:#514258;border-radius:20px;padding:4px 9px;top:12px}
+.service-art:has(.public-photo) .service-shape,.service-detail-art:has(.public-photo) .detail-art-orbit,.service-detail-art:has(.public-photo) .detail-art-symbol{display:none}
+.service-detail-art .detail-art-note{z-index:6;background:rgba(250,247,243,.93);color:#514258;padding:7px 12px;border-radius:20px}
+.visit-photo{position:relative;overflow:hidden}
+.visit-photo .visit-image{object-fit:cover;object-position:center}
+.visit-photo .visit-photo-caption{z-index:2;color:#fff;background:rgba(49,38,48,.70);padding:7px 12px;border-radius:3px}
+.team-portrait.has-photo .portrait-blob,.team-portrait.has-photo .portrait-person{display:none}
+.team-portrait.has-photo .portrait-index{display:block;z-index:6}
+.team-portrait .portrait-index{background:rgba(250,247,243,.93);color:#514258;padding:5px 9px;border-radius:20px;top:12px;left:12px;right:auto}
+@media(max-width:650px){.hero-photo-frame{inset:12px 12px 0}.hero-art .art-card{left:3%;bottom:12%}.hero-art .art-caption{right:21px}}

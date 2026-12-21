@@ -104,8 +104,14 @@ try {
   for (let day = 0; day < 7; day++)
     await db.query('INSERT INTO "WorkingHour" (id,"stylistId",weekday,"startMin","endMin") VALUES ($1,$2,$3,540,1020)', [randomUUID(),'STYLIST',day]);
   await db.query('UPDATE "SalonSettings" SET timezone=$1, "bookingLeadMinutes"=0 WHERE id=1', ['UTC']);
+  if (manual) {
+    run(node, ['--experimental-strip-types',join(temp,'prisma/seed.ts')], { env });
+    await db.query('INSERT INTO "StylistService" ("stylistId","serviceId") SELECT $1,id FROM "Service" ON CONFLICT DO NOTHING', ['STYLIST']);
+    await db.query('UPDATE "SalonSettings" SET name=$1, address=$2 WHERE id=1', ['BookWise Test Salon','123 Test Street']);
+  }
   stage = 'production build';
   console.log('Building isolated production application');
+  run(node, [join(root,'node_modules/prisma/build/index.js'),'generate'], { env });
   run(node, [join(root,'node_modules/next/dist/bin/next'),'build','--webpack'], { env });
   stage = 'browser bundle secret scan';
   run(node, ['--env-file-if-exists=' + join(root,'.env'), join(root,'scripts/security-scan.mjs'), '--bundle-dir', join(temp,'.next/static')], { cwd:root });
@@ -189,6 +195,24 @@ try {
   browser = await chromium.launch({ executablePath:chromePath, headless:true, args:['--no-sandbox'] });
   const browserContext = await browser.newContext({ storageState:await contexts.CUSTOMER.storageState(), timezoneId:'UTC' });
   const page = await browserContext.newPage();
+  if (process.argv.includes('--release')) {
+    stage = 'release photography';
+    await page.goto(base + '/');
+    const hero = page.locator('.hero-photo-frame img');
+    await hero.waitFor({ state:'visible' });
+    await hero.evaluate(img => img.decode());
+    assert(await hero.evaluate(img => img.naturalWidth > 0));
+    const card = page.locator('.service-art img').first();
+    await card.scrollIntoViewIfNeeded();
+    await card.evaluate(img => img.decode());
+    assert(await card.evaluate(img => img.naturalWidth > 0));
+    await page.goto(base + '/services/test-cut');
+    const detail = page.locator('.service-detail-art img');
+    await detail.waitFor({ state:'visible' });
+    await detail.evaluate(img => img.decode());
+    assert(await detail.evaluate(img => img.naturalWidth > 0));
+    await page.goto(base + '/book');
+  }
   await page.goto(base + '/book');
   async function tabTo(pattern) {
     for (let i=0; i<100; i++) {

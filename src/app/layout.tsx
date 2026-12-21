@@ -6,6 +6,7 @@ import TeamNavLink from "@/components/team-nav-link";
 import { OfflineNotice } from "@/components/offline-notice";
 import "./styles.css";
 import "./accessibility.css";
+import "./photography.css";
 
 export const metadata: Metadata = {
   title: { default: "BookWise Salon — a little time for yourself", template: "%s · BookWise Salon" },

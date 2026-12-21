@@ -40,6 +40,7 @@ V1 charges nothing online. The booking summary clearly says **Pay at salon**. No
 - `npm test` runs TypeScript checking and scheduling/role tests.
 - `npm run lint` runs ESLint.
 - `npm run build` checks the production build.
+- [Salon photography and source credits](docs/salon-photography.md) documents the optimized local images and service fallbacks.
 - `npm run test:m11` builds and tests an isolated production application against a new disposable PostgreSQL cluster. It requires PostgreSQL tools and Chrome. It checks concurrent creation and rescheduling, mobile registration, role dashboards, secure cookie flags, release seeding and backup restoration. It never uses the salon database.
 
 ## Release and operations
