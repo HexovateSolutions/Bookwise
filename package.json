@@ -13,21 +13,23 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file=.env --experimental-strip-types prisma/seed.ts",
     "test:module": "node --experimental-strip-types --test tests/*.test.ts",
-    "test": "npm run typecheck && npm run test:module"
+    "test": "npm run typecheck && npm run test:module",
+    "security:scan": "node --env-file-if-exists=.env scripts/security-scan.mjs --history",
+    "test:m10": "node scripts/m10-e2e.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^2.4.3",
-    "lucide-react": "^0.468.0",
     "dotenv": "^16.4.7",
+    "lucide-react": "^0.468.0",
+    "mail-transport": "npm:nodemailer@^10.6.10",
     "next": "^16.5.0",
-    "nodemailer": "^7.0.7",
     "next-auth": "5.0.0-beta.32",
     "pg": "^8.13.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -36,13 +38,19 @@
     "@types/pg": "^8.11.11",
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.0.2",
+    "chrome-launcher": "^1.2.3",
     "eslint": "^9.17.0",
     "eslint-config-next": "^16.5.0",
+    "lighthouse": "^13.9.1",
+    "playwright-core": "^1.66.1",
     "prisma": "^7.10.1",
     "typescript": "^5.7.2"
   },
   "allowScripts": {
     "prisma@7.10.1": true,
     "@prisma/engines@7.10.1": true
+  },
+  "overrides": {
+    "effect": "3.22.1"
   }
 }

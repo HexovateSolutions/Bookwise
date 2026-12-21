@@ -124,7 +124,7 @@ export function AdminOperations({ initialView }: { initialView: "list" | "users"
   }
   const format = (value: string) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const active = selected && ["PENDING", "CONFIRMED"].includes(selected.status);
-  return <main className="admin-page section-wrap admin-operations">
+  return <div className="admin-page section-wrap admin-operations">
     <Link href="/admin" className="back-link">Salon settings</Link>
     <div className="admin-heading"><div><div className="eyebrow">SALON OPERATIONS</div><h1>Booking <em>desk.</em></h1><p>Manage appointments and customer access.</p></div></div>
     <div className="admin-ops-summary">{Object.entries(summary).map(([key, count]) => <div key={key}><span>{label(key)}</span><strong>{count}</strong></div>)}</div>
@@ -182,5 +182,5 @@ export function AdminOperations({ initialView }: { initialView: "list" | "users"
         <button className="button button-purple" disabled={!customer || !start || busy}>Create booking</button>
       </form><button onClick={() => setWalkIn(false)}>Close</button>
     </section>}
-  </main>;
+  </div>;
 }

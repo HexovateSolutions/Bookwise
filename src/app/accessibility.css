@@ -1,0 +1,49 @@
+/* Keep secondary text legible against the salon's light and lavender surfaces. */
+.intro-number,
+.intro-strip p em,
+.service-number,
+.service-meta,
+.service-note,
+.team-card-copy p,
+.visit-copy > p,
+.visit-detail div span,
+.back-link,
+.booking-title p,
+.step-heading > span,
+.booking-service-copy small,
+.helper-copy,
+.character-count,
+.summary-top,
+.summary-placeholder,
+.service-detail-copy > p,
+.detail-metas span:first-child,
+.panel-kicker,
+.includes-card > div span,
+.stylist-offering-list small,
+.stylist-profile-copy > p,
+.stylist-offerings > div:first-child > p {
+  color: #514557;
+}
+
+.intro-number, .service-note, .team-card-copy p, .visit-copy > p,
+.visit-detail div span, .back-link, .booking-title p, .step-heading > span,
+.booking-service-copy small, .helper-copy, .character-count, .summary-top,
+.summary-placeholder, .service-detail-copy > p, .detail-metas,
+.panel-kicker, .includes-card > div span, .stylist-offering-list small {
+  font-size: 12px;
+}
+
+.step-number { color: #51345e; }
+.portrait-index {
+  color: #50365d;
+  background: #f5eef8;
+  padding: 3px 6px;
+  border-radius: 2px;
+}
+.quote-side-note { color: #f3eafa; }
+.cta-section .eyebrow, .cta-section > p, .cta-scribble,
+.cta-section h2 em { color: #49334f; }
+.visit-icon { color: #514557; }
+.service-detail-lower > div > p, .service-stylist-list article small,
+.service-stylists article small, .service-stylist-list small { color: #514557; }
+.service-detail-lower > div:first-child > p { color: #514557; font-size: 12px; }

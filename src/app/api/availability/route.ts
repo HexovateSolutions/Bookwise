@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { getAvailableSlots } from "@/lib/scheduling";
+import { fromZonedDateTime, getAvailableSlots } from "@/lib/scheduling";
 import { jsonError, jsonOk, safeMessage } from "@/lib/http";
 
 export async function GET(request: Request) {
@@ -18,6 +18,8 @@ export async function GET(request: Request) {
     ]);
     if (!service) return jsonError("That service is not available.", 404, "SERVICE_NOT_FOUND");
     const timezone = settings?.timezone ?? "America/Los_Angeles";
+    try { fromZonedDateTime(date, 0, timezone); }
+    catch { return jsonError("Choose a valid calendar date.", 422, "VALIDATION_ERROR"); }
     const start = new Date(`${date}T00:00:00.000Z`);
     const end = new Date(start.getTime() + 48 * 60 * 60 * 1000);
     const [hours, stylists, appointments, timeOff] = await Promise.all([

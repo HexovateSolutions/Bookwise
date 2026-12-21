@@ -9,5 +9,7 @@ export function jsonOk<T>(data: T, status = 200) {
 }
 
 export function safeMessage(error: unknown): string {
-  return process.env.NODE_ENV === "production" ? "Something went wrong. Please try again." : error instanceof Error ? error.message : "Unexpected error";
+  const code = typeof error === "object" && error && "code" in error && typeof error.code === "string" && /^P\d{4}$/.test(error.code) ? error.code : "UNEXPECTED";
+  console.error("BookWise request failed", code);
+  return "Something went wrong. Please try again.";
 }

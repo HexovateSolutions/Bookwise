@@ -21,10 +21,12 @@ for (const service of services) {
 }
 const email=process.env.ADMIN_EMAIL.trim().toLowerCase();
 const passwordHash=await hash(process.env.ADMIN_PASSWORD,12);
-await prisma.user.upsert({
+const admin = await prisma.user.upsert({
   where:{email},
   create:{name:"Salon Admin",email,passwordHash,role:"ADMIN"},
-  update:{name:"Salon Admin",passwordHash,role:"ADMIN"},
+  update:{},
+  select:{role:true},
 });
+if (admin.role !== "ADMIN") throw new Error("ADMIN_EMAIL belongs to an existing non-admin account. Choose a different admin email.");
 console.log(`BookWise seed complete: ${services.length} services and administrator configured.`);
 await prisma.$disconnect();

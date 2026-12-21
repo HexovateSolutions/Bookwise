@@ -1,5 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";
-import nodemailer from "nodemailer";
+import mailTransport from "mail-transport";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, rateKey, requestAddress } from "@/lib/rate-limit";
 import { jsonError, jsonOk, safeMessage } from "@/lib/http";
@@ -23,7 +23,7 @@ export async function POST(request:Request){
       await prisma.passwordReset.create({data:{email,tokenHash,expiresAt}});
       const base=(process.env.AUTH_URL||"http://localhost:3000").replace(/\/$/,"");
       const link=`${base}/reset-password?token=${encodeURIComponent(token)}`;
-      const transport=nodemailer.createTransport(process.env.EMAIL_SERVER);
+      const transport=mailTransport.createTransport(process.env.EMAIL_SERVER);
       await transport.sendMail({from:process.env.EMAIL_FROM,to:user.email,subject:"Reset your BookWise password",text:`Hi ${user.name},\n\nUse this one-time link to choose a new password. It expires in 30 minutes.\n\n${link}\n\nIf you didn’t ask to reset your password, you can ignore this message.`,html:`<p>Hi ${user.name.replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]!))},</p><p>Use this one-time link to choose a new password. It expires in 30 minutes.</p><p><a href="${link}">Reset my password</a></p><p>If you didn’t ask to reset your password, you can ignore this message.</p>`});
     }
     return jsonOk(generic);

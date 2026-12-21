@@ -17,7 +17,7 @@ export function AdminSummary() {
   }, []);
   if (error) return <p role="alert">{error} <Link href="/admin/bookings">Open booking desk</Link></p>;
   if (!summary) return <p role="status">Loading booking totals…</p>;
-  return <div className="admin-ops-summary" aria-label="Booking totals">
+  return <div className="admin-ops-summary" role="group" aria-label="Booking totals">
     {Object.entries(summary).map(([key, count]) => <div key={key}><span>{key}</span><strong>{count}</strong></div>)}
   </div>;
 }
