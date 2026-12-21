@@ -35,7 +35,7 @@ Run `npm run test:m10` with PostgreSQL tools and Chrome installed. It creates a 
 
 The application uses an SMTP transport for password reset. The `mail-transport` npm alias supplies the patched Nodemailer package without installing an incompatible optional Auth.js mail peer. Resetting or changing a password revokes existing sessions. Reseeding preserves an existing admin password.
 
-The M10 runner also scans the freshly built browser bundle, exercises a local SMTP password reset, verifies ownership and protected routes, and checks offline and slow-network states. Lighthouse scores vary with the machine. The final local mobile run recorded Home 98/100/100, Service 90/100/100 and Booking 91/100/100 for performance, accessibility and SEO respectively. Automated accessibility checks do not replace keyboard and screen-reader review.
+The M10 runner also scans the freshly built browser bundle, exercises a local SMTP password reset, verifies ownership and protected routes, and checks offline and slow-network states. Lighthouse scores vary with the machine. The M11 regression run recorded Home 96/100/100, Service 88/100/100 and Booking 85/100/100 for performance, accessibility and SEO respectively. Automated accessibility checks do not replace keyboard and screen-reader review. Recheck performance on the hosted environment before release.
 
 ## Things to verify in the running app
 
