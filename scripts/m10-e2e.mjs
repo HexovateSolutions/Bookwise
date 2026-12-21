@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -15,6 +15,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 // All writes occur in a new local PostgreSQL cluster. No .env is copied.
 const root = process.cwd();
+const manual = process.argv.includes('--manual');
+const stateFile = join(root, '.bookwise-staging.json');
+const stopFile = join(root, '.bookwise-staging-stop');
 const temp = mkdtempSync(join(tmpdir(), 'bookwise-m10-'));
 const pgBin = process.env.TEST_POSTGRES_BIN || (process.platform === 'win32' ? 'C:/Program Files/PostgreSQL/18/bin' : '');
 const pgTool = name => pgBin ? join(pgBin, name + (process.platform === 'win32' ? '.exe' : '')) : name;
@@ -43,7 +46,8 @@ async function ready(url) {
   throw new Error('Server did not start');
 }
 try {
-  if (!chromePath) throw new Error('Set TEST_CHROME_PATH to an installed Chrome or Chromium executable');
+  if (manual && (existsSync(stateFile) || existsSync(stopFile))) throw new Error('Staging state already exists. Stop the existing staging session first.');
+  if (!chromePath && !manual) throw new Error('Set TEST_CHROME_PATH to an installed Chrome or Chromium executable');
   const pgPort = await freePort(), webPort = await freePort();
   const base = 'http://localhost:' + webPort;
   const cluster = join(temp, 'pgdata');
@@ -109,6 +113,21 @@ try {
   server = spawn(node, [join(root,'node_modules/next/dist/bin/next'),'start','-p',String(webPort),'-H','127.0.0.1'],
     { cwd:temp, env, windowsHide:true, stdio:'ignore' });
   await ready(base + '/api/salon');
+  if (manual) {
+    stage = 'manual staging';
+    const accounts = join(temp, 'test-accounts.txt');
+    writeFileSync(accounts, ['Disposable BookWise test accounts only', 'Admin: admin@example.test', 'Stylist: stylist@example.test',
+      'Customer A: customer@example.test', 'Customer B: other@example.test', 'Test password for all accounts: ' + password].join('\n'), { mode:0o600 });
+    writeFileSync(stateFile, JSON.stringify({ pid:process.pid, url:base, accounts }), { mode:0o600 });
+    console.log('Disposable staging is ready. Use npm run staging:info for access details.');
+    let stopping = false;
+    process.on('SIGINT', () => { stopping = true; });
+    process.on('SIGTERM', () => { stopping = true; });
+    while (!stopping && !existsSync(stopFile) && server.exitCode === null)
+      await new Promise(ok => setTimeout(ok, 1000));
+    if (existsSync(stopFile)) rmSync(stopFile, { force:true });
+    if (existsSync(stateFile) && JSON.parse(readFileSync(stateFile, 'utf8')).pid === process.pid) rmSync(stateFile);
+  } else {
   stage = 'role and CSRF checks';
   console.log('Checking roles and request security');
   const contexts = {};
@@ -191,6 +210,55 @@ try {
   assert.equal((await guest.get('/api/bookings/' + booking.id)).status(), 401);
   assert.equal((await contexts.ADMIN.get('/api/bookings/' + booking.id)).status(), 200);
   assert.equal((await contexts.OTHER.get('/api/bookings/' + booking.id)).status(), 403);
+  if (process.argv.includes('--release')) {
+    stage = 'release concurrency and role visibility';
+    console.log('Checking concurrent bookings and rescheduling');
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const slot = hour => tomorrow + 'T' + String(hour).padStart(2, '0') + ':00:00.000Z';
+    const attempts = await Promise.all([contexts.CUSTOMER, contexts.OTHER].map(context =>
+      context.post('/api/bookings', { data:{ serviceId:'service', stylistId:'STYLIST', start:slot(10) } })));
+    assert.deepEqual(attempts.map(r => r.status()).sort(), [201,409], 'Concurrent creation statuses');
+    const created = (await attempts.find(r => r.status() === 201).json()).appointment;
+    assert.equal((await contexts.STYLIST.get('/api/bookings/' + created.id)).status(), 200);
+    const moves = await Promise.all([booking.id, created.id].map(id =>
+      contexts.ADMIN.patch('/api/bookings/' + id, { data:{ action:'reschedule', start:slot(13) } })));
+    assert.deepEqual(moves.map(r => r.status()).sort(), [200,409], 'Concurrent reschedule statuses');
+    const occupied = await db.query('SELECT count(*)::int AS n FROM "Appointment" WHERE "startsAt"=$1 AND status IN (\'PENDING\',\'CONFIRMED\')', [slot(13)]);
+    assert.equal(occupied.rows[0].n, 1);
+    const health = await (await guest.get('/api/health')).json();
+    assert.equal(health.status, 'ok');
+    run(node, [join(root,'scripts/release-smoke.mjs'),'--url',base,'--local'], { cwd:root });
+
+    stage = 'mobile registration and role dashboards';
+    const mobile = await browser.newContext({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true,
+      timezoneId:'UTC', extraHTTPHeaders:{ 'x-forwarded-for':'192.0.2.44' } });
+    const mobilePage = await mobile.newPage();
+    const mobileEmail = 'mobile-' + randomUUID() + '@example.test';
+    await mobilePage.goto(base + '/register');
+    await mobilePage.getByLabel('Your name').fill('Mobile Test');
+    await mobilePage.getByLabel('Email address').fill(mobileEmail);
+    await mobilePage.getByLabel('Password', { exact:true }).fill(password);
+    await mobilePage.getByRole('button', { name:'Create my account' }).tap();
+    await mobilePage.waitForURL('**/dashboard', { timeout:30000 });
+    const mobileState = await mobile.storageState();
+    assert(mobileState.cookies.some(c => c.name.includes('session-token') && c.httpOnly && c.secure && c.sameSite === 'Lax'), 'Secure session cookie required');
+    const mobileApi = await request.newContext({ baseURL:base, storageState:mobileState });
+    const mobileBooking = await mobileApi.post('/api/bookings', { data:{ serviceId:'service', stylistId:'STYLIST', start:slot(11) } });
+    assert.equal(mobileBooking.status(), 201);
+    const mobileAppointment = (await mobileBooking.json()).appointment;
+    await mobilePage.reload();
+    await mobilePage.getByText(mobileAppointment.reference, { exact:false }).waitFor({ timeout:30000 });
+    for (const role of ['ADMIN','STYLIST']) {
+      const roleBrowser = await browser.newContext({ storageState:await contexts[role].storageState(), timezoneId:'UTC' });
+      const rolePage = await roleBrowser.newPage();
+      await rolePage.goto(base + '/dashboard');
+      if (role === 'STYLIST') await rolePage.getByRole('button', { name:'Upcoming' }).click();
+      await rolePage.getByText(mobileAppointment.reference, { exact:false }).first().waitFor({ timeout:30000 });
+      await roleBrowser.close();
+    }
+    await mobileApi.dispose();
+    await mobile.close();
+  }
   stage = 'slow connection and offline';
   const cdp = await browserContext.newCDPSession(page);
   await cdp.send('Network.enable');
@@ -210,6 +278,30 @@ try {
   assert.equal((await guest.post('/api/password-reset/complete', { data:{ token, password:newPassword } })).status(), 200);
   assert.equal((await guest.post('/api/password-reset/complete', { data:{ token, password:newPassword } })).status(), 410);
   assert.equal((await contexts.CUSTOMER.get('/api/profile')).status(), 401);
+  if (process.argv.includes('--release')) {
+    stage = 'release seed and backup restore';
+    console.log('Checking idempotent release seed and disposable backup restore');
+    const before = (await db.query('SELECT "passwordHash" FROM "User" WHERE id=$1', ['ADMIN'])).rows[0].passwordHash;
+    for (let i=0; i<2; i++) run(node, ['--experimental-strip-types',join(temp,'prisma/seed.ts'),'--release'], { env });
+    assert.equal((await db.query('SELECT "passwordHash" FROM "User" WHERE id=$1', ['ADMIN'])).rows[0].passwordHash, before);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM "Service"')).rows[0].n, 1);
+    assert.equal((await db.query('SELECT count(*)::int AS n FROM "User" WHERE email=$1', [env.ADMIN_EMAIL])).rows[0].n, 1);
+    const pgEnv = { ...process.env };
+    for (const key of Object.keys(pgEnv)) if (key.toUpperCase().startsWith('PG')) delete pgEnv[key];
+    Object.assign(pgEnv, { PGHOST:'127.0.0.1', PGPORT:String(pgPort), PGUSER:'postgres', PGDATABASE:'postgres', PGSSLMODE:'disable' });
+    const dump = join(temp,'test.dump');
+    run(pgTool('pg_dump'), ['--format=custom','--file=' + dump], { env:pgEnv });
+    run(pgTool('createdb'), ['bookwise_restore'], { env:pgEnv });
+    run(pgTool('pg_restore'), ['--exit-on-error','--no-owner','--no-privileges','--dbname=bookwise_restore',dump], { env:pgEnv });
+    const restored = new Client({ connectionString:'postgresql://postgres@127.0.0.1:' + pgPort + '/bookwise_restore' });
+    await restored.connect();
+    try {
+      for (const query of ['SELECT count(*)::int AS n FROM "Appointment"', 'SELECT count(*)::int AS n FROM "User"',
+        'SELECT count(*)::int AS n FROM "SalonSettings"', "SELECT count(*)::int AS n FROM pg_constraint WHERE contype='x'"]) {
+        assert.deepEqual((await restored.query(query)).rows, (await db.query(query)).rows);
+      }
+    } finally { await restored.end(); }
+  }
   stage = 'mobile Lighthouse';
   console.log('Checking password recovery and mobile performance');
   if (!process.argv.includes('--skip-lighthouse')) {
@@ -229,7 +321,9 @@ try {
     await chrome.kill(); chrome = null;
   }
   for (const context of [...Object.values(contexts),guest]) await context.dispose();
-  console.log(JSON.stringify({ result:'pass', roleMatrix:true, csrf:true, malformedDates:true, rateLimit:true, keyboardBooking:true, mobileLighthouse:scores }));
+  console.log(JSON.stringify({ result:'pass', roleMatrix:true, csrf:true, malformedDates:true, rateLimit:true, keyboardBooking:true,
+    releaseChecks:process.argv.includes('--release'), mobileLighthouse:scores }));
+  }
 } catch (error) {
   console.error('M10 check failed at ' + stage + ': ' + (error instanceof assert.AssertionError ? 'assertion failed' : error.message?.replace(/postgres(?:ql)?:\/\/\S+/g,'[redacted]')));
   process.exitCode = 1;

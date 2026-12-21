@@ -10,6 +10,6 @@ export function jsonOk<T>(data: T, status = 200) {
 
 export function safeMessage(error: unknown): string {
   const code = typeof error === "object" && error && "code" in error && typeof error.code === "string" && /^P\d{4}$/.test(error.code) ? error.code : "UNEXPECTED";
-  console.error("BookWise request failed", code);
+  console.error(JSON.stringify({ level: "error", event: "request_failed", code }));
   return "Something went wrong. Please try again.";
 }

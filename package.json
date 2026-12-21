@@ -12,10 +12,18 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file=.env --experimental-strip-types prisma/seed.ts",
+    "db:seed:release": "node --env-file-if-exists=.env --experimental-strip-types prisma/seed.ts --release",
     "test:module": "node --experimental-strip-types --test tests/*.test.ts",
-    "test": "npm run typecheck && npm run test:module",
+    "test:unit": "vitest run",
+    "test": "npm run typecheck && npm run test:module && npm run test:unit",
     "security:scan": "node --env-file-if-exists=.env scripts/security-scan.mjs --history",
-    "test:m10": "node scripts/m10-e2e.mjs"
+    "test:m10": "node scripts/m10-e2e.mjs",
+    "test:m11": "node scripts/m10-e2e.mjs --release --skip-lighthouse",
+    "staging:start": "node scripts/m10-e2e.mjs --manual --skip-lighthouse",
+    "staging:info": "node scripts/staging-control.mjs info",
+    "staging:stop": "node scripts/staging-control.mjs stop",
+    "release:check-config": "node scripts/validate-release.mjs",
+    "release:smoke": "node scripts/release-smoke.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
@@ -44,7 +52,8 @@
     "lighthouse": "^13.9.1",
     "playwright-core": "^1.66.1",
     "prisma": "^7.10.1",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "prisma@7.10.1": true,

@@ -42,3 +42,7 @@ The M10 runner also scans the freshly built browser bundle, exercises a local SM
 The public home and menu can be viewed with sample content. To exercise persistent account, schedule, and booking modules, set PostgreSQL up and use the local setup steps in the README. The initial admin account is created by the seed; add stylists, assign their services, and set their work hours from the admin screen before trying to book. A real reset message requires the salon’s SMTP values.
 
 Before release, use a staging database and staging URL. Do not seed production with test accounts or sample bookings.
+
+## M11 verification
+
+Run `npm run test:m11` for the isolated production build, concurrent booking and rescheduling, mobile registration and role dashboards, secure session cookie flags, idempotent release seed and backup restore. See the [release runbook](release-runbook.md) for hosting and manual staging acceptance. A hosted HTTPS release remains a separate acceptance gate.

@@ -8,7 +8,7 @@ A salon booking website built from the BookWise Software Requirements Specificat
 - PostgreSQL and Prisma ORM 7
 - Auth.js credential sessions, bcrypt password hashes and role checks
 - Responsive storefront and customer, stylist, and admin views
-- Node’s built-in test runner for scheduling and authorization rules
+- Node’s test runner and Vitest for scheduling and authorization rules
 
 ## Run locally
 
@@ -40,6 +40,11 @@ V1 charges nothing online. The booking summary clearly says **Pay at salon**. No
 - `npm test` runs TypeScript checking and scheduling/role tests.
 - `npm run lint` runs ESLint.
 - `npm run build` checks the production build.
+- `npm run test:m11` builds and tests an isolated production application against a new disposable PostgreSQL cluster. It requires PostgreSQL tools and Chrome. It checks concurrent creation and rescheduling, mobile registration, role dashboards, secure cookie flags, release seeding and backup restoration. It never uses the salon database.
+
+## Release and operations
+
+See [the release runbook](docs/release-runbook.md) for hosting, environment setup, migrations, backup restoration, rollback and manual acceptance checks. Production deployment and HTTPS acceptance require an approved hosting environment and a production URL.
 
 Detailed feature and manual acceptance checks are in [`docs/implementation-and-test-gates.md`](docs/implementation-and-test-gates.md).
 

@@ -16,8 +16,11 @@ if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD || process.env.ADMIN
 }
 
 await prisma.salonSettings.upsert({ where:{id:1}, create:{id:1}, update:{} });
-for (const service of services) {
-  await prisma.service.upsert({ where:{slug:service.slug}, create:service, update:service });
+const release = process.argv.includes("--release");
+if (!release) {
+  for (const service of services) {
+    await prisma.service.upsert({ where:{slug:service.slug}, create:service, update:service });
+  }
 }
 const email=process.env.ADMIN_EMAIL.trim().toLowerCase();
 const passwordHash=await hash(process.env.ADMIN_PASSWORD,12);
@@ -28,5 +31,5 @@ const admin = await prisma.user.upsert({
   select:{role:true},
 });
 if (admin.role !== "ADMIN") throw new Error("ADMIN_EMAIL belongs to an existing non-admin account. Choose a different admin email.");
-console.log(`BookWise seed complete: ${services.length} services and administrator configured.`);
+console.log(release ? "BookWise release seed complete: settings and administrator configured." : `BookWise seed complete: ${services.length} services and administrator configured.`);
 await prisma.$disconnect();
