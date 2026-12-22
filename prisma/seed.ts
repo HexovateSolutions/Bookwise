@@ -2,6 +2,14 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.ts";
 
 const { hash } = bcrypt;
+const demo = process.argv.includes("--demo");
+if (demo) {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  if (process.env.DEMO_INITIALIZE !== "1" || process.env.VERCEL !== "1" ||
+      process.env.VERCEL_ENV !== "production" ||
+      !/^ep-winter-lake-boonakpv(?:-pooler)?\.c-11\.us-east-2\.aws\.neon\.tech$/.test(url.hostname) ||
+      url.pathname !== "/neondb") throw new Error("Demo seed refused.");
+}
 
 const services = [
   { slug:"signature-cut", name:"Signature cut", category:"HAIR" as const, description:"A considered cut, wash and finish tailored to your hair.", includes:["Consultation","Wash and cut","Blow dry"], durationMinutes:60, price:"68.00", priceEstimate:false },
@@ -19,7 +27,7 @@ await prisma.salonSettings.upsert({ where:{id:1}, create:{id:1}, update:{} });
 const release = process.argv.includes("--release");
 if (!release) {
   for (const service of services) {
-    await prisma.service.upsert({ where:{slug:service.slug}, create:service, update:service });
+    await prisma.service.upsert({ where:{slug:service.slug}, create:service, update:demo ? {} : service });
   }
 }
 const email=process.env.ADMIN_EMAIL.trim().toLowerCase();
