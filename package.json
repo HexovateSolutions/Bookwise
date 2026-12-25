@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file=.env --experimental-strip-types prisma/seed.ts",
     "db:seed:release": "node --env-file-if-exists=.env --experimental-strip-types prisma/seed.ts --release",
+    "demo:copy-catalog": "node --env-file=.env --experimental-strip-types scripts/copy-demo-catalog.ts",
     "test:module": "node --experimental-strip-types --test tests/*.test.ts",
     "test:unit": "vitest run",
     "test": "npm run typecheck && npm run test:module && npm run test:unit",
