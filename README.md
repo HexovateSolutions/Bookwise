@@ -2,6 +2,8 @@
 
 A salon booking website built from the BookWise Software Requirements Specification. The separate project guide informed the soft lavender, warm-neutral visual direction only.
 
+**Live website:** [BookWise on Vercel](https://bookwise-fawn-ten.vercel.app/)
+
 ## Stack
 
 - Next.js App Router and TypeScript
